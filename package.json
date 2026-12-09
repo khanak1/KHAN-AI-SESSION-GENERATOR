@@ -1,0 +1,20 @@
+{
+  "name": "the-khan-ai-session-generator",
+  "version": "1.0.0",
+  "description": "Custom WhatsApp Pair Code & QR Session Generator for ᴵᴬᴹ ᴛʜᴇ᭄ᴋʜᴀɴ-ᴀɪ 🎭",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.16",
+    "cors": "^2.8.5",
+    "express": "^4.21.1",
+    "fs-extra": "^11.2.0",
+    "pino": "^9.5.0",
+    "qrcode": "^1.5.4"
+  }
+}
