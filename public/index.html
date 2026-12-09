@@ -123,6 +123,26 @@
       margin-bottom: 10px;
     }
     .copy-btn:hover { background: #334155; }
+    .session-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background: #06121e;
+      border: 1px solid #10b981;
+      text-align: left;
+    }
+    .session-preview {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      color: #6ee7b7;
+      word-break: break-all;
+      max-height: 75px;
+      overflow-y: auto;
+      margin: 8px 0;
+      padding: 6px;
+      background: #030712;
+      border-radius: 6px;
+    }
     .qr-img {
       width: 240px;
       height: 240px;
@@ -195,6 +215,11 @@
       <div id="qrWrap" class="hidden">
         <img id="qrImg" class="qr-img" alt="WhatsApp QR Code" />
       </div>
+      <div id="sessionWrap" class="session-box hidden">
+        <div style="font-size:12px;font-weight:700;color:#34d399;">✅ Aap ka KHAN~ Session ID Ready Hai:</div>
+        <div class="session-preview" id="sessionPreview"></div>
+        <button class="copy-btn" id="copySessBtn" style="width:100%;background:#065f46;border-color:#10b981;margin-bottom:0;" onclick="copySession()">📋 Copy Full Session ID</button>
+      </div>
       <div class="status" id="statusText">Waiting...</div>
     </div>
 
@@ -202,7 +227,7 @@
       <b>Kaise Link Karein:</b><br />
       1. WhatsApp kholein → <b>Linked Devices → Link a Device</b>.<br />
       2. <b>Link with phone number instead</b> dabain aur 8-digit code dalein (ya QR scan karein).<br />
-      3. Link hote hi aap ka <b>KHAN~...</b> Session ID seedha aap ke <b>WhatsApp DM</b> mein aa jayega!
+      3. Link hote hi aap ka <b>KHAN~...</b> Session ID yahin screen par aur aap ke <b>WhatsApp DM</b> mein aa jayega!
     </div>
 
     <div class="footer">
@@ -216,6 +241,7 @@
   <script>
     let pollTimer = null;
     let currentCode = '';
+    let currentSessionId = '';
 
     function switchMode(mode) {
       document.getElementById('tabPair').classList.toggle('active', mode === 'pair');
@@ -223,6 +249,7 @@
       document.getElementById('pairPanel').classList.toggle('hidden', mode !== 'pair');
       document.getElementById('qrPanel').classList.toggle('hidden', mode !== 'qr');
       document.getElementById('resultBox').style.display = 'none';
+      document.getElementById('sessionWrap').classList.add('hidden');
       if (pollTimer) clearInterval(pollTimer);
     }
 
@@ -242,16 +269,26 @@
             document.getElementById('qrImg').src = d.qr;
           }
           if (d.status === 'sending') {
-            setStatus('⏳ WhatsApp connected! Session ID aap ke DM mein bheja ja raha hai...', '');
+            setStatus('⏳ WhatsApp connected! Session ID tayyar ho raha hai...', '');
           } else if (d.status === 'connected') {
             clearInterval(pollTimer);
-            setStatus('✅ Session ID aap ke WhatsApp DM (Saved Messages) mein bhej di gayi hai! Apna WhatsApp check karein.', 'ok');
+            if (d.sessionId) {
+              currentSessionId = d.sessionId;
+              document.getElementById('sessionPreview').textContent = d.sessionId;
+              document.getElementById('sessionWrap').classList.remove('hidden');
+            }
+            setStatus(
+              d.dmSent
+                ? '✅ Session ID aap ke WhatsApp DM aur upar screen dono par aa gaya hai!'
+                : '✅ Session ID tayyar hai! Upar green button se Copy kar lein.',
+              'ok'
+            );
           } else if (d.status === 'error' || d.status === 'expired') {
             clearInterval(pollTimer);
             setStatus('❌ ' + (d.error || 'Session expire ho gaya. Dobara try karein.'), 'err');
           }
         } catch (_) {}
-      }, 2500);
+      }, 2000);
     }
 
     async function requestPair() {
@@ -265,6 +302,8 @@
       box.style.display = 'block';
       document.getElementById('codeWrap').classList.add('hidden');
       document.getElementById('qrWrap').classList.add('hidden');
+      document.getElementById('sessionWrap').classList.add('hidden');
+      currentSessionId = '';
       setStatus('⏳ WhatsApp server se 8-digit code mangwa rahe hain...');
 
       try {
@@ -292,6 +331,8 @@
       box.style.display = 'block';
       document.getElementById('codeWrap').classList.add('hidden');
       document.getElementById('qrWrap').classList.add('hidden');
+      document.getElementById('sessionWrap').classList.add('hidden');
+      currentSessionId = '';
       setStatus('⏳ Fresh QR code ban raha hai...');
 
       try {
@@ -316,6 +357,14 @@
       const b = document.getElementById('copyBtn');
       b.textContent = '✅ Copied!';
       setTimeout(() => { b.textContent = '📋 Copy Pair Code'; }, 2000);
+    }
+
+    function copySession() {
+      if (!currentSessionId) return;
+      navigator.clipboard.writeText(currentSessionId);
+      const b = document.getElementById('copySessBtn');
+      b.textContent = '✅ Session ID Copied!';
+      setTimeout(() => { b.textContent = '📋 Copy Full Session ID'; }, 2500);
     }
   </script>
 </body>
