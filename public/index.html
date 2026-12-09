@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ᴵᴬᴹ ᴛʜᴇ᭄ᴋʜᴀɴ-ᴀɪ 🎭 — Session Generator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #2e1036 0%, #0b0e17 50%, #070911 100%);
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(17, 23, 41, 0.88);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(225, 29, 72, 0.35);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6), 0 0 35px rgba(225, 29, 72, 0.14);
+    }
+    .header { text-align: center; margin-bottom: 22px; }
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      background: rgba(225, 29, 72, 0.18);
+      color: #fda4af;
+      border: 1px solid rgba(225, 29, 72, 0.4);
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    .sub { font-size: 13px; color: #94a3b8; }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #0b1020;
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      padding: 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .tab.active {
+      background: linear-gradient(135deg, #e11d48, #9f1239);
+      color: #fff;
+      box-shadow: 0 4px 15px rgba(225, 29, 72, 0.35);
+    }
+    label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 8px; font-weight: 600; }
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1px solid #29354f;
+      background: #0b1020;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+      margin-bottom: 14px;
+    }
+    input:focus { border-color: #e11d48; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.2); }
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(135deg, #e11d48, #be123c);
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.95; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .result-box {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 14px;
+      background: #0b1020;
+      border: 1px solid #26324d;
+      text-align: center;
+      display: none;
+    }
+    .code-display {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      color: #38bdf8;
+      margin: 10px 0;
+    }
+    .copy-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 8px 16px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .copy-btn:hover { background: #334155; }
+    .qr-img {
+      width: 240px;
+      height: 240px;
+      border-radius: 12px;
+      background: #fff;
+      padding: 8px;
+      margin: 8px auto;
+      display: block;
+    }
+    .status { font-size: 13px; color: #94a3b8; margin-top: 8px; line-height: 1.5; }
+    .status.ok { color: #34d399; font-weight: 700; }
+    .status.err { color: #fb7185; font-weight: 600; }
+    .steps {
+      margin-top: 18px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid #1e293b;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.6;
+    }
+    .steps b { color: #e2e8f0; }
+    .footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .channel-link {
+      display: inline-block;
+      margin-top: 8px;
+      color: #fda4af;
+      text-decoration: none;
+      font-weight: 700;
+    }
+    .channel-link:hover { text-decoration: underline; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="pill">OFFICIAL SESSION GENERATOR</div>
+      <h1>ᴵᴬᴹ ᴛʜᴇ᭄ᴋʜᴀɴ-ᴀɪ 🎭</h1>
+      <p class="sub">Apna private <b>KHAN~</b> Session ID 10 seconds mein banayein</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tabPair" onclick="switchMode('pair')">📱 8-Digit Pair Code</button>
+      <button class="tab" id="tabQr" onclick="switchMode('qr')">📷 QR Code</button>
+    </div>
+
+    <div id="pairPanel">
+      <label for="phoneInput">WhatsApp Number (Country code ke sath)</label>
+      <input id="phoneInput" type="tel" placeholder="e.g. 923556159234 ya 03556159234" autocomplete="off" />
+      <button class="btn" id="pairBtn" onclick="requestPair()">🔑 Get 8-Digit Pair Code</button>
+    </div>
+
+    <div id="qrPanel" class="hidden">
+      <button class="btn" id="qrBtn" onclick="requestQr()">📷 Generate Fresh QR Code</button>
+    </div>
+
+    <div class="result-box" id="resultBox">
+      <div id="codeWrap" class="hidden">
+        <div style="font-size:12px;color:#94a3b8;">Aap ka WhatsApp Pairing Code:</div>
+        <div class="code-display" id="pairCodeText">---- ----</div>
+        <button class="copy-btn" id="copyBtn" onclick="copyCode()">📋 Copy Pair Code</button>
+      </div>
+      <div id="qrWrap" class="hidden">
+        <img id="qrImg" class="qr-img" alt="WhatsApp QR Code" />
+      </div>
+      <div class="status" id="statusText">Waiting...</div>
+    </div>
+
+    <div class="steps">
+      <b>Kaise Link Karein:</b><br />
+      1. WhatsApp kholein → <b>Linked Devices → Link a Device</b>.<br />
+      2. <b>Link with phone number instead</b> dabain aur 8-digit code dalein (ya QR scan karein).<br />
+      3. Link hote hi aap ka <b>KHAN~...</b> Session ID seedha aap ke <b>WhatsApp DM</b> mein aa jayega!
+    </div>
+
+    <div class="footer">
+      Powered by <b>Afzaal Khan</b> (ᴹᴿ᭄ᴋʜᴀɴ)<br />
+      <a class="channel-link" href="https://whatsapp.com/channel/0029VaHJSUeC6Zvq89X23w2k" target="_blank" rel="noopener">
+        📢 Join The'w Khan 🪽💜 WhatsApp Channel
+      </a>
+    </div>
+  </div>
+
+  <script>
+    let pollTimer = null;
+    let currentCode = '';
+
+    function switchMode(mode) {
+      document.getElementById('tabPair').classList.toggle('active', mode === 'pair');
+      document.getElementById('tabQr').classList.toggle('active', mode === 'qr');
+      document.getElementById('pairPanel').classList.toggle('hidden', mode !== 'pair');
+      document.getElementById('qrPanel').classList.toggle('hidden', mode !== 'qr');
+      document.getElementById('resultBox').style.display = 'none';
+      if (pollTimer) clearInterval(pollTimer);
+    }
+
+    function setStatus(msg, cls = '') {
+      const el = document.getElementById('statusText');
+      el.className = 'status ' + cls;
+      el.textContent = msg;
+    }
+
+    function startPolling(token) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        try {
+          const r = await fetch('/api/status/' + encodeURIComponent(token));
+          const d = await r.json();
+          if (d.qr && !document.getElementById('qrWrap').classList.contains('hidden')) {
+            document.getElementById('qrImg').src = d.qr;
+          }
+          if (d.status === 'sending') {
+            setStatus('⏳ WhatsApp connected! Session ID aap ke DM mein bheja ja raha hai...', '');
+          } else if (d.status === 'connected') {
+            clearInterval(pollTimer);
+            setStatus('✅ Session ID aap ke WhatsApp DM (Saved Messages) mein bhej di gayi hai! Apna WhatsApp check karein.', 'ok');
+          } else if (d.status === 'error' || d.status === 'expired') {
+            clearInterval(pollTimer);
+            setStatus('❌ ' + (d.error || 'Session expire ho gaya. Dobara try karein.'), 'err');
+          }
+        } catch (_) {}
+      }, 2500);
+    }
+
+    async function requestPair() {
+      const num = document.getElementById('phoneInput').value.trim();
+      const btn = document.getElementById('pairBtn');
+      const box = document.getElementById('resultBox');
+      if (!num) { alert('Pehle apna WhatsApp number likhein!'); return; }
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Generating Pair Code...';
+      box.style.display = 'block';
+      document.getElementById('codeWrap').classList.add('hidden');
+      document.getElementById('qrWrap').classList.add('hidden');
+      setStatus('⏳ WhatsApp server se 8-digit code mangwa rahe hain...');
+
+      try {
+        const r = await fetch('/api/pair?number=' + encodeURIComponent(num));
+        const d = await r.json();
+        if (!r.ok || d.error) throw new Error(d.error || 'Failed');
+        currentCode = d.code;
+        document.getElementById('pairCodeText').textContent = d.code;
+        document.getElementById('codeWrap').classList.remove('hidden');
+        setStatus('⏳ WhatsApp → Linked Devices → Link with phone number mein yeh code dalein...');
+        startPolling(d.token);
+      } catch (e) {
+        setStatus('❌ ' + e.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔑 Get 8-Digit Pair Code';
+      }
+    }
+
+    async function requestQr() {
+      const btn = document.getElementById('qrBtn');
+      const box = document.getElementById('resultBox');
+      btn.disabled = true;
+      btn.textContent = '⏳ Generating QR...';
+      box.style.display = 'block';
+      document.getElementById('codeWrap').classList.add('hidden');
+      document.getElementById('qrWrap').classList.add('hidden');
+      setStatus('⏳ Fresh QR code ban raha hai...');
+
+      try {
+        const r = await fetch('/api/qr');
+        const d = await r.json();
+        if (!r.ok || d.error) throw new Error(d.error || 'Failed');
+        document.getElementById('qrImg').src = d.qr;
+        document.getElementById('qrWrap').classList.remove('hidden');
+        setStatus('📷 WhatsApp → Linked Devices → Link a Device se QR scan karein...');
+        startPolling(d.token);
+      } catch (e) {
+        setStatus('❌ ' + e.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📷 Generate Fresh QR Code';
+      }
+    }
+
+    function copyCode() {
+      if (!currentCode) return;
+      navigator.clipboard.writeText(currentCode.replace('-', ''));
+      const b = document.getElementById('copyBtn');
+      b.textContent = '✅ Copied!';
+      setTimeout(() => { b.textContent = '📋 Copy Pair Code'; }, 2000);
+    }
+  </script>
+</body>
+</html>
