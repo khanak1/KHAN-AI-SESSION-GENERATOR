@@ -27,7 +27,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Track active pairing jobs for frontend polling (auto-cleaned after 3 mins)
+// Track active pairing jobs for frontend polling (auto-cleaned after 4 mins)
 const activeJobs = new Map();
 
 function normalizePhone(input) {
@@ -72,35 +72,89 @@ async function startSessionJob({ mode, phone }) {
         status: 'starting',
         code: null,
         qr: null,
+        sessionId: null,
+        dmSent: false,
         error: null,
         createdAt: Date.now()
     };
     activeJobs.set(token, job);
 
     const logger = pino({ level: 'silent' });
-    let sock = null;
+    let activeSock = null;
     let finished = false;
+    let reconnectAttempts = 0;
 
     const cleanup = (finalStatus, errMsg = null) => {
         if (finished) return;
         finished = true;
         if (finalStatus) job.status = finalStatus;
         if (errMsg) job.error = errMsg;
-        try { sock?.ws?.close(); } catch (_) {}
-        setTimeout(() => safeRmDir(tempDir), 1500);
-        setTimeout(() => activeJobs.delete(token), 120000);
+        setTimeout(() => {
+            try { activeSock?.ws?.close(); } catch (_) {}
+            safeRmDir(tempDir);
+        }, 5000);
+        setTimeout(() => activeJobs.delete(token), 180000);
     };
 
-    // Hard timeout: 3 minutes
     const timeoutId = setTimeout(() => {
         cleanup('expired', 'Session timeout (3 min). Dobara try karein.');
     }, 180000);
 
-    try {
-        const { state, saveCreds } = await useMultiFileAuthState(tempDir);
-        const version = await getWaVersion();
+    const version = await getWaVersion();
 
-        sock = makeWASocket({
+    async function handleOpenSocket(sock) {
+        if (finished) return;
+        clearTimeout(timeoutId);
+        job.status = 'sending';
+        console.log(`[${token}] WhatsApp connected! Preparing Session ID...`);
+
+        try {
+            // Wait for creds.json & signal keys to flush completely
+            await new Promise(r => setTimeout(r, 3000));
+            const credsPath = path.join(tempDir, 'creds.json');
+            if (!fs.existsSync(credsPath)) {
+                throw new Error('creds.json not found');
+            }
+            const rawCreds = fs.readFileSync(credsPath);
+            const compressed = zlib.gzipSync(rawCreds).toString('base64');
+            const sessionId = `${SESSION_PREFIX}~${compressed}`;
+            job.sessionId = sessionId;
+
+            // Target user's own WhatsApp DM
+            const rawJid = sock.user?.id || (phone ? `${phone}@s.whatsapp.net` : '');
+            const cleanNum = rawJid.split(':')[0].split('@')[0].replace(/\D/g, '');
+            const userJid = cleanNum ? `${cleanNum}@s.whatsapp.net` : null;
+
+            if (userJid) {
+                try {
+                    const sentIdMsg = await sock.sendMessage(userJid, { text: sessionId });
+                    await sock.sendMessage(userJid, {
+                        text:
+                            `✅ *SESSION ID GENERATED — ${BOT_NAME}*\n\n` +
+                            `Upar wala *\`${SESSION_PREFIX}~...\`* message copy kar ke apni bot ki \`config.env\` (ya hosting panel ke \`SESSION_ID\` variable) mein paste kar dein.\n\n` +
+                            `⚠️ *Security Warning:* Yeh Session ID kisi ke sath share na karein!\n` +
+                            `📢 *Official Channel:* ${CHANNEL_URL}\n` +
+                            `👑 *Owner:* ${OWNER_NAME}`
+                    }, { quoted: sentIdMsg });
+                    job.dmSent = true;
+                    console.log(`[${token}] Session ID sent to DM: ${userJid}`);
+                } catch (dmErr) {
+                    console.log(`[${token}] DM send failed (available on web UI): ${dmErr.message}`);
+                }
+            }
+
+            job.status = 'connected';
+            cleanup('connected');
+        } catch (e) {
+            console.log(`[${token}] Session build error: ${e.message}`);
+            cleanup('error', 'Session generate error: ' + e.message);
+        }
+    }
+
+    async function connectSocket() {
+        if (finished) return null;
+        const { state, saveCreds } = await useMultiFileAuthState(tempDir);
+        const sock = makeWASocket({
             version,
             logger,
             printQRInTerminal: false,
@@ -112,8 +166,11 @@ async function startSessionJob({ mode, phone }) {
             markOnlineOnConnect: false,
             syncFullHistory: false
         });
+        activeSock = sock;
 
-        sock.ev.on('creds.update', saveCreds);
+        sock.ev.on('creds.update', async () => {
+            await saveCreds();
+        });
 
         sock.ev.on('connection.update', async (update) => {
             const { connection, lastDisconnect, qr } = update;
@@ -126,114 +183,43 @@ async function startSessionJob({ mode, phone }) {
             }
 
             if (connection === 'open' && !finished) {
-                clearTimeout(timeoutId);
-                job.status = 'sending';
-                try {
-                    // Wait briefly to ensure creds.json is flushed
-                    await new Promise(r => setTimeout(r, 1500));
-                    const credsPath = path.join(tempDir, 'creds.json');
-                    if (!fs.existsSync(credsPath)) {
-                        throw new Error('creds.json not found');
-                    }
-                    const rawCreds = fs.readFileSync(credsPath);
-                    const compressed = zlib.gzipSync(rawCreds).toString('base64');
-                    const sessionId = `${SESSION_PREFIX}~${compressed}`;
-
-                    const userJid = sock.user?.id
-                        ? `${sock.user.id.split(':')[0].split('@')[0]}@s.whatsapp.net`
-                        : null;
-
-                    if (userJid) {
-                        // Message 1: Clean 1-tap copyable SESSION_ID
-                        const sentIdMsg = await sock.sendMessage(userJid, { text: sessionId });
-                        // Message 2: Branded instructions
-                        await sock.sendMessage(userJid, {
-                            text:
-                                `✅ *SESSION ID GENERATED — ${BOT_NAME}*\n\n` +
-                                `Upar wala *\`${SESSION_PREFIX}~...\`* message copy kar ke apni bot ki \`config.env\` (ya hosting panel ke \`SESSION_ID\` variable) mein paste kar dein.\n\n` +
-                                `⚠️ *Security Warning:* Yeh Session ID kisi ke sath share na karein!\n` +
-                                `📢 *Official Channel:* ${CHANNEL_URL}\n` +
-                                `👑 *Owner:* ${OWNER_NAME}`
-                        }, { quoted: sentIdMsg });
-                    }
-
-                    job.status = 'connected';
-                    setTimeout(() => cleanup('connected'), 3000);
-                } catch (e) {
-                    cleanup('error', 'Session generate error: ' + e.message);
-                }
+                await handleOpenSocket(sock);
             }
 
             if (connection === 'close' && !finished) {
                 const statusCode = lastDisconnect?.error?.output?.statusCode;
-                // 515 = WhatsApp stream restart right after pairing (expected; let Baileys or retry handle)
-                if (statusCode === 515) {
-                    // Re-open once with saved creds so connection completes and sends DM
-                    try {
-                        const { state: s2, saveCreds: sc2 } = await useMultiFileAuthState(tempDir);
-                        const sock2 = makeWASocket({
-                            version,
-                            logger,
-                            printQRInTerminal: false,
-                            browser: Browsers.ubuntu('Chrome'),
-                            auth: {
-                                creds: s2.creds,
-                                keys: makeCacheableSignalKeyStore(s2.keys, logger)
-                            },
-                            markOnlineOnConnect: false,
-                            syncFullHistory: false
-                        });
-                        sock = sock2;
-                        sock2.ev.on('creds.update', sc2);
-                        sock2.ev.on('connection.update', async (u2) => {
-                            if (u2.connection === 'open' && !finished) {
-                                clearTimeout(timeoutId);
-                                job.status = 'sending';
-                                try {
-                                    await new Promise(r => setTimeout(r, 1500));
-                                    const rawCreds = fs.readFileSync(path.join(tempDir, 'creds.json'));
-                                    const sessionId = `${SESSION_PREFIX}~${zlib.gzipSync(rawCreds).toString('base64')}`;
-                                    const userJid = sock2.user?.id
-                                        ? `${sock2.user.id.split(':')[0].split('@')[0]}@s.whatsapp.net`
-                                        : null;
-                                    if (userJid) {
-                                        const sentIdMsg = await sock2.sendMessage(userJid, { text: sessionId });
-                                        await sock2.sendMessage(userJid, {
-                                            text:
-                                                `✅ *SESSION ID GENERATED — ${BOT_NAME}*\n\n` +
-                                                `Upar wala *\`${SESSION_PREFIX}~...\`* code copy kar ke apni bot ke \`SESSION_ID\` mein paste kar dein.\n\n` +
-                                                `⚠️ *Security:* Yeh code kisi ko share mat karein!\n` +
-                                                `📢 *Channel:* ${CHANNEL_URL}`
-                                        }, { quoted: sentIdMsg });
-                                    }
-                                    job.status = 'connected';
-                                    setTimeout(() => cleanup('connected'), 3000);
-                                } catch (e2) {
-                                    cleanup('error', 'Session delivery failed: ' + e2.message);
-                                }
-                            }
-                        });
-                    } catch (e3) {
-                        clearTimeout(timeoutId);
-                        cleanup('error', 'Reconnect failed: ' + e3.message);
-                    }
-                } else if (statusCode === 401) {
+                console.log(`[${token}] Socket closed with code:`, statusCode);
+
+                if (statusCode === 401) {
                     clearTimeout(timeoutId);
                     cleanup('error', 'Pairing rejected ya expired. Dobara code generate karein.');
+                    return;
+                }
+
+                // After pairing, WhatsApp restarts stream with 515 (or creds already registered)
+                if ((statusCode === 515 || state.creds?.registered) && reconnectAttempts < 3) {
+                    reconnectAttempts++;
+                    console.log(`[${token}] Reconnecting after pairing (attempt ${reconnectAttempts})...`);
+                    setTimeout(() => { connectSocket().catch(() => {}); }, 1000);
                 }
             }
         });
 
-        // If Pair Code mode, request 8-digit pairing code
+        return sock;
+    }
+
+    try {
+        const sock = await connectSocket();
+
         if (mode === 'pair') {
-            await new Promise(r => setTimeout(r, 1800));
-            if (!sock.authState.creds.registered) {
+            await new Promise(r => setTimeout(r, 2000));
+            if (sock && !sock.authState.creds.registered) {
                 const rawCode = await sock.requestPairingCode(phone);
                 job.code = formatPairCode(rawCode);
                 job.status = 'ready';
+                console.log(`[${token}] Pair code issued for +${phone}: ${job.code}`);
             }
         } else {
-            // Wait up to 8s for first QR frame
             for (let i = 0; i < 16 && !job.qr && !finished; i++) {
                 await new Promise(r => setTimeout(r, 500));
             }
@@ -283,6 +269,8 @@ app.get('/api/status/:token', (req, res) => {
     return res.json({
         status: job.status,
         qr: job.qr || null,
+        sessionId: job.sessionId || null,
+        dmSent: !!job.dmSent,
         error: job.error || null
     });
 });
